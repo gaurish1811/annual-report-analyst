@@ -1,0 +1,5 @@
+data/
+docs/
+.env
+__pycache__/
+.venv/
