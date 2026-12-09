@@ -1,4 +1,3 @@
-"""Embeddings, vector store and LLM factories (local-first, OpenAI optional)."""
 from __future__ import annotations
 
 from functools import lru_cache

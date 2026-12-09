@@ -1,63 +1,50 @@
-# AI Annual Report & Earnings Call Analyst
+# annual-report-analyst
 
-A **RAG pipeline** for first-pass company research. Drop in annual reports and earnings-call transcripts (PDF); ask questions and get answers **with page citations**, or extract a structured snapshot of **key metrics, management guidance, risk factors and capital allocation**.
+A small tool to speed up reading annual reports and earnings call transcripts.
 
-Runs fully local by default (Ollama + open-source embeddings); OpenAI is optional.
+Annual reports are 300+ pages and most of the time I only need a few things: the numbers, what management said about the next year, the risks and where they're spending money. This lets you load the PDFs, ask questions, and get answers with the page number, so you can quickly check the original.
 
 ## How it works
 
-```
-PDFs -> page-level loading (PyMuPDF, keeps page numbers)
-     -> chunking (1,200 chars, 150 overlap)
-     -> embeddings (all-MiniLM-L6-v2 or OpenAI)
-     -> ChromaDB (persistent, filtered by company + year)
-Question -> MMR retrieval (relevant and non-duplicate chunks)
-         -> LLM answers ONLY from context, citing [file p.N]
-Snapshot -> targeted retrieval per field -> JSON -> Pydantic validation
-```
+- loads PDFs page by page (PyMuPDF) so every chunk remembers which page it came from
+- splits into ~1200 character chunks with some overlap
+- embeds them (all-MiniLM-L6-v2 by default, OpenAI optional) and stores in ChromaDB
+- for a question, pulls the most relevant chunks (MMR, so you don't get 5 copies of the same paragraph) and the LLM answers only from those, citing `[file p.N]`
+- if the answer isn't in the documents it's supposed to say so instead of making something up
+- "snapshot" mode pulls out key numbers, guidance, risks and capital allocation into JSON. Anything that doesn't come back in the right format gets dropped.
 
-Design choices:
-- **Citations on every fact** so an analyst can verify numbers in the original filing in seconds.
-- **Grounding prompt** with "Not found in the documents" fallback to reduce hallucination.
-- **Pydantic validation**: malformed items from the LLM are dropped, not guessed.
-- **Idempotent ingestion**: stable chunk IDs, so re-ingesting a file doesn't duplicate it.
-- **Metadata filters** (company, year, document type) to keep answers to the right filing.
+Runs locally with Ollama by default, so nothing leaves your machine. You can switch to OpenAI in `.env`.
 
 ## Setup
 
-```bash
+```
 pip install -r requirements.txt
 cp .env.example .env
-ollama pull llama3.1            # local model (or set LLM_PROVIDER=openai)
+ollama pull llama3.1
 ```
 
-## Use
+## Usage
 
-```bash
-# CLI
+```
 python cli.py ingest docs/asian_paints FY25 --company "Asian Paints"
-python cli.py ask "What did management guide for volume growth?" --company "Asian Paints" --year FY25
+python cli.py ask "What did management say about volume growth?" --company "Asian Paints" --year FY25
 python cli.py snapshot --company "Asian Paints" --year FY25
+```
 
-# Web app
+or the UI:
+```
 streamlit run app.py
 ```
 
-Annual reports are on company investor pages and NSE/BSE; concall transcripts are on company websites and BSE filings.
+Annual reports are on company websites / NSE, concall transcripts are usually on the company's investor page or BSE filings.
 
-## Example questions
+## Things that don't work great yet
 
-- What were revenue, EBITDA margin and net profit, and how did they change year on year?
-- What did management say about raw-material costs and pricing?
-- What are the capex plans and where is the money going?
-- Which risks does the company highlight about competition?
+- tables in PDFs come out as plain text, so complex tables lose their structure
+- local models are slower and sometimes miss details compared to bigger hosted models
+- always double check numbers against the cited page
 
-## Evaluation
+## TODO
 
-Build a small test set (questions with known answers and pages from the filing) and measure: answer accuracy, correct-citation rate, and "not found" behaviour on questions the documents can't answer. _Add your results here._
-
-## Limitations
-
-- Tables inside PDFs are extracted as text; complex tables may lose structure.
-- Local models are slower and less precise than large hosted models.
-- Always verify numbers against the cited page before using them.
+- make a small test set of questions with known answers to measure accuracy
+- better table extraction

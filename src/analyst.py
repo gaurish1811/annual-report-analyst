@@ -1,8 +1,4 @@
-"""Question answering and structured extraction over company filings.
-
-Every answer must cite [source p.N]. Extraction returns a validated
-Pydantic object (metrics, guidance, risks), each item with its page.
-"""
+"""Q&A and structured extraction over the ingested filings."""
 from __future__ import annotations
 
 import json
@@ -74,7 +70,7 @@ def retrieve(query: str, company: str | None = None, year: str | None = None, k:
     elif company:
         filt = {"company": company}
     store = get_vectorstore()
-    # MMR returns relevant but non-duplicate chunks
+    # MMR so results are not all near-duplicates
     return store.max_marginal_relevance_search(query, k=k or settings.top_k,
                                                fetch_k=4 * (k or settings.top_k),
                                                filter=filt or None)
@@ -114,6 +110,6 @@ def extract_snapshot(company: str, year: str) -> CompanySnapshot:
             try:
                 items.append(model(**obj))
             except (ValidationError, TypeError):
-                continue                       # drop malformed items rather than guess
+                continue  # skip bad items
         out[field] = items
     return CompanySnapshot(**out)

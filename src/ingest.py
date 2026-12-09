@@ -1,5 +1,4 @@
-"""Load annual reports / earnings-call transcripts (PDF), chunk them with
-page metadata, embed, and store in a persistent ChromaDB collection."""
+"""PDF -> chunks (with page numbers) -> ChromaDB."""
 from __future__ import annotations
 
 import hashlib
@@ -22,20 +21,20 @@ def infer_doc_type(name: str) -> str:
 
 
 def load_pdf(path: Path, company: str, year: str):
-    docs = PyMuPDFLoader(str(path)).load()          # one Document per page
+    docs = PyMuPDFLoader(str(path)).load()  # one doc per page
     for d in docs:
         d.metadata.update({
             "company": company,
             "year": year,
             "source": path.name,
             "doc_type": infer_doc_type(path.name),
-            "page": int(d.metadata.get("page", 0)) + 1,  # 1-based for citations
+            "page": int(d.metadata.get("page", 0)) + 1,
         })
     return [d for d in docs if len(d.page_content.strip()) > 50]
 
 
 def ingest(folder: str | Path, company: str, year: str) -> int:
-    """Ingest every PDF in a folder. Re-running is idempotent (stable chunk IDs)."""
+    # stable ids so re-running doesn't create duplicates
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap,
         separators=["\n\n", "\n", ". ", " "])
